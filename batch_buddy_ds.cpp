@@ -1,10 +1,4 @@
 // ============================================================
-//  Batch Buddy  -  Data Structures version
-//  Linked List : users, requests, skills
-//  Recursion   : search, count, print, append, remove, free, ratings
-//  Stack       : activity log (newest first) + undo delete skill
-//  Queue       : pending help requests (first come, first served)
-// ============================================================
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -17,8 +11,7 @@
 using namespace std;
 
 // ---------------------------------------------------------------
-//  Generic Stack (linked list based, LIFO)
-// ---------------------------------------------------------------
+
 template <typename T>
 class Stack {
     struct Node {
@@ -50,8 +43,7 @@ public:
 };
 
 // ---------------------------------------------------------------
-//  Generic Queue (linked list based, FIFO)
-// ---------------------------------------------------------------
+
 template <typename T>
 class Queue {
     struct Node {
@@ -90,8 +82,7 @@ public:
 };
 
 // ---------------------------------------------------------------
-//  Linked list nodes
-// ---------------------------------------------------------------
+
 struct Skill {
     string name, desc;
     Skill* next;
@@ -119,16 +110,14 @@ struct HelpRequest {
 };
 
 // ---------------------------------------------------------------
-//  Globals
-// ---------------------------------------------------------------
+
 User* usersHead = nullptr;
 HelpRequest* reqHead = nullptr;
-Queue<HelpRequest*> pendingQueue;     // waiting requests (FIFO)
-Stack<string> activityLog;            // recent events (LIFO)
+Queue<HelpRequest*> pendingQueue;   
+Stack<string> activityLog;          
 
 // ---------------------------------------------------------------
-//  Small helpers
-// ---------------------------------------------------------------
+
 void clearScreen() {
 #ifdef _WIN32
     system("cls");
@@ -140,7 +129,7 @@ void clearScreen() {
 string readLine(const string& prompt) {
     cout << prompt;
     string s;
-    if (!getline(cin, s)) exit(0);      // input closed (Ctrl+Z / Ctrl+D)
+    if (!getline(cin, s)) exit(0);     
     return s;
 }
 
@@ -155,12 +144,12 @@ string toLower(string s) {
     return s;
 }
 
-// '|' and newlines would break the text files
+
 string cleanText(string s) {
     for (char& c : s) if (c == '|' || c == '\n' || c == '\r') c = '/';
     return s;
 }
-// skills are stored as name:desc,name:desc  so also protect ':' and ','
+
 string cleanSkillText(string s) {
     for (char& c : s) if (c == '|' || c == ':' || c == ',' || c == '\n' || c == '\r') c = ' ';
     return s;
@@ -173,7 +162,7 @@ int toInt(const string& s) {
 
 void logActivity(const string& msg) { activityLog.push(msg); }
 
-// Recursive input check: asks again until the rating is 1..5
+
 int readRating() {
     string s = readLine("Rating (1-5): ");
     if (s.size() == 1 && s[0] >= '1' && s[0] <= '5') return s[0] - '0';
@@ -182,8 +171,8 @@ int readRating() {
 }
 
 // ---------------------------------------------------------------
-//  Skills list  (all recursive)
 // ---------------------------------------------------------------
+
 Skill* appendSkill(Skill* head, Skill* node) {
     if (!head) return node;
     head->next = appendSkill(head->next, node);
@@ -196,7 +185,7 @@ Skill* getSkillAt(Skill* head, int index) {
     return getSkillAt(head->next, index - 1);
 }
 
-// unlinks node number `index` and gives it back in `removed`
+
 Skill* removeSkillAt(Skill* head, int index, Skill*& removed) {
     if (!head) return nullptr;
     if (index == 0) {
@@ -234,8 +223,8 @@ void freeSkills(Skill* head) {
 }
 
 // ---------------------------------------------------------------
-//  Users list  (recursive)
 // ---------------------------------------------------------------
+
 User* findUser(User* head, const string& code) {
     if (!head) return nullptr;
     if (head->code == code) return head;
@@ -268,8 +257,8 @@ void freeUsers(User* head) {
 }
 
 // ---------------------------------------------------------------
-//  Requests list  (recursive)
 // ---------------------------------------------------------------
+
 HelpRequest* appendRequest(HelpRequest* head, HelpRequest* node) {
     if (!head) return node;
     head->next = appendRequest(head->next, node);
@@ -297,9 +286,8 @@ void freeRequests(HelpRequest* head) {
 }
 
 // ---------------------------------------------------------------
-//  Files
 // ---------------------------------------------------------------
-// keeps empty fields (the old getline version lost them)
+
 vector<string> splitStr(const string& s, char d) {
     vector<string> parts;
     string cur;
@@ -377,14 +365,13 @@ void loadData() {
         r->seekerFeedback = p[16];
         r->volunteerFeedback = p[17];
         reqHead = appendRequest(reqHead, r);
-        if (!r->accepted && !r->completed) pendingQueue.enqueue(r);   // rebuild the queue
+        if (!r->accepted && !r->completed) pendingQueue.enqueue(r);   
     }
     rin.close();
 }
 
 // ---------------------------------------------------------------
-//  Matching
-// ---------------------------------------------------------------
+
 bool hasMatchingSkills(const User* user, const string& problem) {
     return skillMatches(user->skills, toLower(problem));
 }
@@ -395,8 +382,7 @@ bool genderOk(const string& pref, const User* v) {
 }
 
 // ---------------------------------------------------------------
-//  Registration / creating requests
-// ---------------------------------------------------------------
+
 User* readBasicInfo(const string& title, const string& presetCode = "") {
     cout << "--- " << title << " ---\n";
     string code = presetCode.empty() ? cleanText(readLine("Enter your code: ")) : cleanText(presetCode);
@@ -474,7 +460,7 @@ void createRequest(User* u) {
     }
 
     reqHead = appendRequest(reqHead, r);
-    pendingQueue.enqueue(r);                                   // join the waiting line
+    pendingQueue.enqueue(r);                                  
     logActivity(r->reqCode + " created by " + r->seekerName);
     saveData();
     cout << "Request created! ID: " << r->reqCode << "\n";
@@ -501,8 +487,7 @@ void registerHelpSeeker(const string& presetCode = "") {
 }
 
 // ---------------------------------------------------------------
-//  Shared actions (used by both dashboards)
-// ---------------------------------------------------------------
+
 void completeRequest(HelpRequest* r) {
     r->completed = true;
     User* v = findUser(usersHead, r->volunteerCode);
@@ -533,8 +518,7 @@ void markCompleted(User* u, bool asVolunteer) {
     pauseScreen();
 }
 
-// asSeeker = true  -> I rate the volunteer
-// asSeeker = false -> I (volunteer) rate the seeker
+
 void rateFlow(User* u, bool asSeeker) {
     clearScreen();
     cout << (asSeeker ? "--- Rate Volunteer ---\n" : "--- Rate Seeker ---\n");
@@ -597,8 +581,7 @@ void showRequests(User* u, bool asVolunteer) {
 }
 
 // ---------------------------------------------------------------
-//  Queue in action: volunteer reviews the waiting line
-// ---------------------------------------------------------------
+
 void reviewPendingRequests(User* v) {
     clearScreen();
     if (v->requestsClosed) {
@@ -607,7 +590,7 @@ void reviewPendingRequests(User* v) {
         return;
     }
 
-    int n = pendingQueue.size();          // go through the line exactly once
+    int n = pendingQueue.size();         
     bool accepted = false, stop = false, any = false;
 
     for (int i = 0; i < n; i++) {
@@ -619,7 +602,7 @@ void reviewPendingRequests(User* v) {
                         (r->chosenVolunteer.empty() || r->chosenVolunteer == v->code) &&
                         hasMatchingSkills(v, r->problem);
 
-        if (!relevant) { pendingQueue.enqueue(r); continue; }   // back of the line, same order
+        if (!relevant) { pendingQueue.enqueue(r); continue; } 
 
         any = true;
         clearScreen();
@@ -638,11 +621,11 @@ void reviewPendingRequests(User* v) {
             logActivity(r->reqCode + " accepted by " + v->name);
             saveData();
             cout << "Request accepted! The seeker will contact you using your contact info.\n";
-            accepted = true;               // not enqueued again: it left the line
+            accepted = true;           
             pauseScreen();
         } else {
             if (ans == "q" || ans == "Q") stop = true;
-            pendingQueue.enqueue(r);       // skipped -> goes to the back
+            pendingQueue.enqueue(r);     
         }
     }
     if (!any) {
@@ -652,8 +635,7 @@ void reviewPendingRequests(User* v) {
 }
 
 // ---------------------------------------------------------------
-//  Stack in action: undo delete skill
-// ---------------------------------------------------------------
+
 void manageSkills(User* u) {
     Stack<pair<string, string>> deletedSkills;
     while (true) {
@@ -686,7 +668,7 @@ void manageSkills(User* u) {
             Skill* removed = nullptr;
             u->skills = removeSkillAt(u->skills, num, removed);
             if (removed) {
-                deletedSkills.push(make_pair(removed->name, removed->desc));   // remember for undo
+                deletedSkills.push(make_pair(removed->name, removed->desc));   
                 delete removed;
                 saveData();
                 cout << "Deleted! (you can undo it)\n";
@@ -706,8 +688,7 @@ void manageSkills(User* u) {
 }
 
 // ---------------------------------------------------------------
-//  Dashboards
-// ---------------------------------------------------------------
+
 void volunteerDashboard(User* u) {
     while (true) {
         clearScreen();
@@ -772,24 +753,23 @@ void seekerDashboard(User* u) {
             saveData();
             cout << "You are now a volunteer too! You can still request help.\n";
             pauseScreen();
-            return;   // go back to the main menu, next login opens the volunteer dashboard
+            return;   
         }
         else if (choice == "6") return;
     }
 }
 
 // ---------------------------------------------------------------
-//  Admin
-// ---------------------------------------------------------------
+
 void printActivityLog() {
     Stack<string> temp;
     string s;
     int shown = 0;
-    while (activityLog.pop(s)) {            // newest first
+    while (activityLog.pop(s)) {          
         if (shown++ < 10) cout << "* " << s << "\n";
         temp.push(s);
     }
-    while (temp.pop(s)) activityLog.push(s); // put everything back in the same order
+    while (temp.pop(s)) activityLog.push(s); 
     if (shown == 0) cout << "(no activity this session)\n";
 }
 
@@ -852,8 +832,8 @@ void adminPanel() {
     }
     pauseScreen();
 }
+/////////////////////////////////////////////////////////////////////////////////////////////
 
-// ---------------------------------------------------------------
 //  Main
 // ---------------------------------------------------------------
 void showWelcome() {
