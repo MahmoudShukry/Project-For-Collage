@@ -1,0 +1,7 @@
+cmake-build-*/
+.idea/
+*.exe
+*.o
+users.txt
+requests.txt
+datastructure_lecture*
