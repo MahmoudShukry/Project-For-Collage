@@ -37,5 +37,3 @@ Tip: enable "Emulate terminal in output console" in the run configuration.
 ## Note
 The admin password is hard-coded because this is an educational project.
 
-## Author
-Mahmoud Shukry, Computer Science and Cybersecurity, Al-Obour University
