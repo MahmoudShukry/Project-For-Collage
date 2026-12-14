@@ -1,5 +1,5 @@
 # Batch Buddy
-
+##Hello Man
 A console-based peer-to-peer help platform for university students, written in C++.
 Volunteers (students or teaching assistants) list their skills, and students who need
 help are matched with the volunteers whose skills fit their problem.
