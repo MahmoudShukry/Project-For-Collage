@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch Buddy — Experimental Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f6;color:#203754;font:15px/1.55 system-ui,Segoe UI,sans-serif}
+header{background:white;border-bottom:1px solid #d4deeb}nav,main{max-width:1200px;margin:auto;padding:18px 26px}
+nav,.split,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav,.split{justify-content:space-between}
+.brand{font-size:24px;font-weight:800;color:#173c70;letter-spacing:-1px}.badge,.pill{display:inline-block;background:#e1eaf7;color:#234a7c;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600}
+.experimental{background:#fff2ce;color:#75520b}main{padding-top:28px;min-height:70vh}.card{background:white;border:1px solid #d4deeb;border-radius:15px;padding:23px;margin-bottom:18px}
+.hero{max-width:760px;margin:24px auto;text-align:center;padding:42px}.hero .actions{justify-content:center}
+h1,h2,h3{line-height:1.2;color:#17365e;margin:0 0 14px}h1{font-size:clamp(36px,6vw,58px);letter-spacing:-2px}h2{font-size:27px}h3{font-size:19px}
+p{margin:8px 0 17px}.muted,small{color:#5c708b}.actions{margin:12px 0}
+button{font:600 14px system-ui;cursor:pointer;border:1px solid #cbd8e9;background:#e6edf7;color:#193c6b;border-radius:8px;padding:10px 15px}
+button:hover{filter:brightness(.96)}button.primary{background:#173e75;color:white;border-color:#173e75}button.gold{background:#efb923;color:#172d4d;border-color:#dfa918}
+button.danger{color:#a62525;background:#fff1f0;border-color:#efc6c1}button:disabled{opacity:.5;cursor:default}
+label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{width:100%;border:1px solid #cbd7e8;border-radius:8px;padding:10px 12px;background:white;color:#203754;font:inherit}
+form{max-width:650px}.grid,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.stats{margin:12px 0 20px}
+.stat{background:white;border:1px solid #d4deeb;border-radius:12px;padding:14px}.stat b{font-size:26px;display:block;color:#173e75}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:15px 0 0}.tabs button{background:transparent;border:0;border-radius:8px 8px 0 0;color:#4a6282;padding:12px 16px;border-bottom:3px solid transparent}
+.tabs button.active{background:white;border:1px solid #d4deeb;border-bottom:3px solid #e7ac16;color:#173e75}
+.tabcard{border-top-left-radius:0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{padding:11px 12px;border-bottom:1px solid #dfe6f0;vertical-align:top}th{background:#173e75;color:white;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f3f6fa}tbody tr[data-select]{cursor:pointer}tbody tr.selected{background:#dce8fa}
+.notice{padding:12px 15px;border-radius:10px;background:#fff5dc;color:#68490c;margin-bottom:16px}
+dialog{border:1px solid #cbd8e9;border-radius:15px;padding:24px;width:min(530px,94vw);max-height:90vh;color:#203754}dialog::backdrop{background:#14233c66}
+footer{text-align:center;padding:18px;color:#5c708b;font-size:12px}.stars{color:#9b6500;white-space:nowrap}
+@media(max-width:550px){nav,main{padding-left:13px;padding-right:13px}.card,.hero{padding:16px}.hero{margin:0 auto}th,td{padding:8px}}
+</style>
+</head>
+<body>
+<header><nav><span class="brand">Batch Buddy</span><span class="badge experimental">Experimental demo</span></nav></header>
+<main id="app"></main>
+<footer>Experimental prototype · Layout and features may change · Data stays in this browser</footer>
+<dialog id="dialog"></dialog>
+<script>
+const key='batch-buddy-demo-v1';
+const seed=()=>({users:[
+ {code:'STU100',name:'Mona Ali',gender:'Female',contact:'mona@example.test',college:'Computing',level:'2',volunteer:false,type:'',skills:[],closed:false},
+ {code:'VOL200',name:'Omar Hassan',gender:'Male',contact:'omar@example.test',college:'Computing',level:'3',volunteer:true,type:'Student',skills:[{name:'C++',description:'Explain functions and linked lists.'},{name:'Math',description:'Help with calculus exercises.'}],closed:false},
+ {code:'VOL201',name:'Sara Adel',gender:'Female',contact:'sara@example.test',college:'Engineering',level:'4',volunteer:true,type:'Teaching Assistant',skills:[{name:'Physics',description:'Explain mechanics problems.'}],closed:false}
+],requests:[
+ {id:'REQ1',seeker:'STU100',problem:'C++ linked lists',volunteer:'',status:'Pending',ratings:{}},
+ {id:'REQ2',seeker:'STU100',problem:'Math derivatives',volunteer:'VOL200',status:'Completed',ratings:{STU100:{rating:5,feedback:'Clear explanations.'},VOL200:{rating:4,feedback:'Good practice questions.'}}}
+],next:3,activity:['Sample request completed','Sample request created']});
+let db;
+try{db=JSON.parse(localStorage.getItem(key))||seed()}catch{db=seed()}
+for(const u of db.users){u.skills=(u.skills||[]).map(s=>typeof s==='string'?{name:s,description:''}:s)}
+let current=null,view='home',tab='matches',adminTab='requests',selected='',undoSkills={};
+const app=document.getElementById('app'),dlg=document.getElementById('dialog');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const user=code=>db.users.find(u=>u.code===code);
+const name=code=>user(code)?.name||code||'—';
+function save(msg){if(msg)db.activity.unshift(msg);try{localStorage.setItem(key,JSON.stringify(db))}catch{alert('Browser storage is unavailable. Changes will last until this page closes.')}}
+function btn(label,action,cls='',id=''){return '<button type="button" class="'+cls+'" data-action="'+action+'" data-id="'+esc(id)+'">'+esc(label)+'</button>'}
+function field(label,id,value='',required=true){return '<label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" value="'+esc(value)+'" '+(required?'required':'')+'>'}
+function select(label,id,options){return '<label for="'+id+'">'+esc(label)+'</label><select id="'+id+'">'+options.map(o=>'<option>'+esc(o)+'</option>').join('')+'</select>'}
+const val=id=>document.getElementById(id).value.trim();
+function go(page){view=page;selected='';render()}
+function logout(){current=null;go('home')}
+function modal(title,html,submit=null){
+ dlg.innerHTML='<h2>'+esc(title)+'</h2>'+(submit?'<form id="modalForm">'+html+'<div class="actions"><button class="primary">Save</button>'+btn('Cancel','close')+'</div></form>':html+'<div class="actions">'+btn('Close','close')+'</div>');
+ if(submit)document.getElementById('modalForm').onsubmit=e=>{e.preventDefault();const error=submit();if(typeof error==='string')return alert(error);dlg.close();render()};
+ dlg.showModal();
+}
+function tabs(items,active,action){return '<div class="tabs">'+items.map(([id,label])=>btn(label,action,id===active?'active':'',id)).join('')+'</div>'}
+function stat(label,n){return '<div class="stat"><b>'+esc(n)+'</b>'+esc(label)+'</div>'}
+function table(headers,rows,selectable=false){
+ return '<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr '+(selectable?'data-select="'+esc(row[0])+'" class="'+(selected===String(row[0])?'selected':'')+'"':'')+'>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<p class="muted">No records yet.</p>');
+}
+function received(code){return db.requests.filter(r=>r.volunteer===code&&r.status==='Completed'&&r.ratings?.[r.seeker])}
+function avg(code){const a=received(code).map(r=>Number(r.ratings[r.seeker].rating));return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1)+'/5':'No ratings yet'}
+function stars(rating){return rating?'★'.repeat(Math.min(5,Math.max(0,Number(rating))))+'☆'.repeat(5-Math.min(5,Math.max(0,Number(rating)))):'—'}
+function ratingText(r,code){const v=r.ratings?.[code];return v?stars(v.rating)+(v.feedback?' · '+v.feedback:''):'—'}
+function requestRows(rows,admin=false){
+ return table(admin?['ID','Seeker','Volunteer','Problem','Status','Seeker rating','Volunteer rating']:['ID','Seeker','Problem','Status','Volunteer'],
+ rows.map(r=>admin?[r.id,name(r.seeker),name(r.volunteer),r.problem,r.status,ratingText(r,r.seeker),r.volunteer?ratingText(r,r.volunteer):'—']:[r.id,name(r.seeker),r.problem,r.status,name(r.volunteer)]),true);
+}
+function render(){
+ if(view==='home'){
+  app.innerHTML='<section class="card hero"><span class="badge experimental">Experimental version</span><h1>Batch Buddy</h1><p class="muted">Community skill sharing. This is a working prototype and the design is not final.</p><div class="actions">'+btn('Open my account','login','primary')+btn('Register as volunteer','register','','vol')+btn('I need help','register','','seeker')+btn('Administrator','adminLogin')+'</div><p><small>Sample accounts · STU100 · VOL200 · VOL201</small></p>'+btn('Reset demo data','reset')+'</section>';
+ }else if(view==='login'){
+  app.innerHTML='<section class="card"><h2>Open my account</h2><form id="loginForm">'+field('Account code','code')+'<div class="actions"><button class="primary">Continue</button>'+btn('Back','home')+'</div></form></section>';
+  document.getElementById('loginForm').onsubmit=e=>{e.preventDefault();if(!user(val('code')))return alert('Account not found.');current=val('code');tab=user(current).volunteer?'matches':'mine';go('dashboard')};
+ }else if(view==='adminLogin'){
+  app.innerHTML='<section class="card"><h2>Administrator demo</h2><p class="muted">Demo password · admin123</p><form id="adminForm"><label for="password">Demo password</label><input id="password" type="password" required><div class="actions"><button class="primary">Open dashboard</button>'+btn('Back','home')+'</div></form></section>';
+  document.getElementById('adminForm').onsubmit=e=>{e.preventDefault();if(val('password')!=='admin123')return alert('Incorrect demo password.');adminTab='requests';go('admin')};
+ }else if(view==='dashboard'&&user(current)){
+  const u=user(current),helped=db.requests.filter(r=>r.volunteer===current&&r.status==='Completed').length;
+  const options=u.volunteer?[['matches','New requests'],['skills','My skills'],['helped','Requests I help with'],['mine','My help requests']]:[['mine','My help requests']];
+  let body='';
+  if(tab==='skills'){
+   body='<h3>Your skills</h3><p class="muted">Add a skill name and explain how you can help students with it.</p>'+table(['#','Skill','Description'],u.skills.map((s,i)=>[String(i+1),s.name,s.description||'—']),true)+'<div class="actions">'+btn('Add skill','addSkill','primary')+btn('Edit selected','editSkill')+btn('Delete selected','deleteSkill','danger')+btn('Undo last delete','undoSkill')+'</div>';
+  }else{
+   const rows=tab==='matches'?db.requests.filter(r=>u.volunteer&&!u.closed&&r.status==='Pending'&&r.seeker!==current&&u.skills.some(s=>s.name&&r.problem.toLowerCase().includes(s.name.toLowerCase()))):db.requests.filter(r=>tab==='helped'?r.volunteer===current:r.seeker===current);
+   body='<h3>'+esc(options.find(o=>o[0]===tab)?.[1]||'Requests')+'</h3>'+requestRows(rows)+'<div class="actions">'+(tab==='matches'?btn('Accept selected','accept','primary'):btn('Complete selected','complete')+btn('Rate selected','rate')+btn('View details','details'))+'</div>';
+  }
+  app.innerHTML='<section class="card"><div class="split"><div><h2>'+esc(u.name)+'</h2><span class="muted">'+esc(u.code)+' · '+esc(u.volunteer?u.type:'Help seeker')+'</span></div><div class="actions">'+btn('New request','newRequest','gold')+(u.volunteer?btn(u.closed?'Open for requests':'Toggle availability','toggle'):'')+btn('Log out','logout')+'</div></div>'+(u.volunteer?'<div class="stats">'+stat('Availability',u.closed?'Closed':'Open')+stat('Rating',avg(current))+stat('Helped',helped)+'</div>':'')+'</section>'+tabs(options,tab,'tab')+'<section class="card tabcard">'+body+'</section>';
+ }else if(view==='admin'){
+  const volunteers=db.users.filter(u=>u.volunteer),seekers=db.users.filter(u=>!u.volunteer);
+  let body='';
+  if(adminTab==='requests')body='<h3>All requests and feedback</h3>'+requestRows(db.requests,true)+'<div class="actions">'+btn('View request details','details')+'</div>';
+  if(adminTab==='volunteers')body='<h3>Volunteer ratings</h3>'+table(['#','Name','Type','Average rating','Reviews'],volunteers.map((u,i)=>[i+1,u.name,u.type,avg(u.code),received(u.code).length]),true)+'<div class="actions">'+btn('View reviews','reviews')+'</div>';
+  if(adminTab==='seekers')body='<h3>Help seekers</h3>'+table(['Name','Requests'],seekers.map(u=>[u.name,db.requests.filter(r=>r.seeker===u.code).length]));
+  if(adminTab==='activity')body='<h3>Recent activity</h3>'+db.activity.slice(0,10).map(a=>'<p>'+esc(a)+'</p>').join('');
+  app.innerHTML='<div class="split"><h2>Administrator dashboard</h2>'+btn('Back to home','logout')+'</div><div class="notice">Read-only overview of requests, ratings and feedback.</div><div class="stats">'+stat('Seekers',seekers.length)+stat('Volunteers',volunteers.length)+stat('Requests',db.requests.length)+stat('Waiting in queue',db.requests.filter(r=>r.status==='Pending').length)+'</div>'+tabs([['activity','Activity'],['volunteers','Volunteers'],['requests','Requests'],['seekers','Help seekers']],adminTab,'adminTab')+'<section class="card tabcard">'+body+'</section>';
+ }else{view='home';render()}
+}
+function register(vol){
+ modal(vol?'Register as volunteer':'Create seeker account',field('Account code','ac')+field('Full name','an')+select('Gender','ag',['Male','Female'])+field('Contact','at','',false)+field('College','al','',false)+field('Level','av','',false)+(vol?select('Volunteer type','ay',['Student','Teaching Assistant']):''),()=>{
+  const code=val('ac'),n=val('an');if(!code||!n)return 'Code and name are required.';if(user(code))return 'Code already exists.';
+  db.users.push({code,name:n,gender:val('ag'),contact:val('at'),college:val('al'),level:val('av'),volunteer:vol,type:vol?val('ay'):'',skills:[],closed:false});
+  current=code;view='dashboard';tab=vol?'skills':'mine';selected='';save(n+' registered');
+ });
+}
+function skillDialog(edit){
+ const u=user(current);if(!u?.volunteer)return;
+ const i=Number(selected)-1,s=edit&&selected?u.skills[i]:null;
+ if(edit&&!s)return alert('Select a skill first.');
+ modal(edit?'Edit skill':'Add skill',field('Skill name','sn',s?.name||'')+'<label for="sd">How will you help students?</label><textarea id="sd" rows="4" required>'+esc(s?.description||'')+'</textarea>',()=>{
+  const n=val('sn'),d=val('sd');if(!n||!d)return 'Enter a skill name and description.';
+  if(u.skills.some((x,j)=>x.name.toLowerCase()===n.toLowerCase()&&(!edit||j!==i)))return 'This skill already exists.';
+  if(edit)u.skills[i]={name:n,description:d};else u.skills.push({name:n,description:d});
+  selected='';save(u.name+(edit?' updated a skill':' added a skill'));
+ });
+}
+function requestDetails(r){
+ const rows=[['Request',r.id],['Seeker',name(r.seeker)],['Volunteer',name(r.volunteer)],['Problem',r.problem],['Status',r.status],['Seeker feedback',ratingText(r,r.seeker)],['Volunteer feedback',r.volunteer?ratingText(r,r.volunteer):'—']];
+ modal('Request details',table(['Field','Value'],rows));
+}
+function handle(action,id){
+ if(action==='close')return dlg.close();
+ if(action==='home')return logout();
+ if(action==='logout')return logout();
+ if(['login','adminLogin'].includes(action))return go(action);
+ if(action==='register')return register(id==='vol');
+ if(action==='reset'){
+  if(confirm('Reset all demo data in this browser?')){db=seed();undoSkills={};save();return logout()}
+  return;
+ }
+ if(action==='tab'){tab=id;selected='';return render()}
+ if(action==='adminTab'){adminTab=id;selected='';return render()}
+ const u=user(current),r=db.requests.find(x=>x.id===selected);
+ if(action==='addSkill'||action==='editSkill')return skillDialog(action==='editSkill');
+ if(action==='deleteSkill'){
+  if(!u?.volunteer||!selected||!u.skills[Number(selected)-1])return alert('Select a skill first.');
+  if(!confirm('Delete this skill?'))return;
+  const i=Number(selected)-1;undoSkills[current]={index:i,skill:u.skills.splice(i,1)[0]};selected='';save(u.name+' deleted a skill');return render();
+ }
+ if(action==='undoSkill'){
+  const old=undoSkills[current];if(!u?.volunteer||!old)return alert('No deleted skill to restore.');
+  if(u.skills.some(s=>s.name.toLowerCase()===old.skill.name.toLowerCase()))return alert('This skill already exists.');
+  u.skills.splice(Math.min(old.index,u.skills.length),0,old.skill);delete undoSkills[current];save(u.name+' restored a skill');return render();
+ }
+ if(action==='toggle'&&u?.volunteer){u.closed=!u.closed;save(u.name+' availability changed');return render()}
+ if(action==='newRequest'&&u)return modal('Create help request',field('Subject or topic','topic'),()=>{
+  const problem=val('topic');if(!problem)return 'Enter a topic.';
+  db.requests.push({id:'REQ'+db.next++,seeker:current,problem,volunteer:'',status:'Pending',ratings:{}});save('Request created by '+u.name);
+ });
+ if(action==='reviews'&&view==='admin'){
+  const v=selected?db.users.filter(x=>x.volunteer)[Number(selected)-1]:null;if(!v)return alert('Select a volunteer first.');
+  const rows=received(v.code).map(x=>[name(x.seeker),x.problem,ratingText(x,x.seeker)]);
+  return modal(v.name+' · '+avg(v.code),table(['Reviewer','Topic','Rating and feedback'],rows));
+ }
+ if(action==='details'){if(!r)return alert('Select a request first.');return requestDetails(r)}
+ if(action==='accept'){
+  if(!r||!u?.volunteer||u.closed||r.status!=='Pending'||r.seeker===current||!u.skills.some(s=>s.name&&r.problem.toLowerCase().includes(s.name.toLowerCase())))return alert('Select a matching pending request.');
+  r.volunteer=current;r.status='Accepted';save(r.id+' accepted');selected='';return render();
+ }
+ if(action==='complete'){
+  if(!r||r.status!=='Accepted'||(r.seeker!==current&&r.volunteer!==current))return alert('Select an accepted request.');
+  r.status='Completed';save(r.id+' completed');selected='';return render();
+ }
+ if(action==='rate'){
+  if(!r||r.status!=='Completed'||(r.seeker!==current&&r.volunteer!==current))return alert('Select a completed request.');
+  if(r.ratings?.[current])return alert('You already rated this request.');
+  return modal('Rate experience',select('Rating','rating',['5','4','3','2','1'])+'<label for="feedback">Feedback</label><textarea id="feedback" rows="3"></textarea>',()=>{
+   r.ratings=r.ratings||{};r.ratings[current]={rating:Number(val('rating')),feedback:val('feedback')};save(r.id+' received a rating');
+  });
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');if(b){handle(b.dataset.action,b.dataset.id);return}
+ const row=e.target.closest('tr[data-select]');if(row){selected=row.dataset.select;row.parentElement.querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));row.classList.add('selected')}
+});
+render();
+</script>
+</body>
+</html>
